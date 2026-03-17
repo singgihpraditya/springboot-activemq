@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Konfigurasi Log4j2 untuk aplikasi Spring Boot ActiveMQ.
+
+    Struktur konfigurasi:
+    - Appenders : menentukan TUJUAN output log (konsol, file, dsb.)
+    - Loggers   : menentukan LEVEL log per package/class
+-->
+<Configuration status="WARN">
+
+    <Properties>
+        <!-- Direktori penyimpanan file log -->
+        <Property name="LOG_DIR">logs</Property>
+
+        <!-- Nama dasar file log -->
+        <Property name="LOG_FILE">activemq-app</Property>
+
+        <!-- Format pesan log:
+             %d   = tanggal dan waktu
+             %5p  = level log (rata kanan, lebar 5)
+             %t   = nama thread
+             %c{1}: nama class (hanya bagian terakhir)
+             %msg = isi pesan log
+             %n   = baris baru
+        -->
+        <Property name="LOG_PATTERN">%d{yyyy-MM-dd HH:mm:ss.SSS} [%5p] [%t] %c{1}: %msg%n</Property>
+    </Properties>
+
+    <Appenders>
+
+        <!--
+            ConsoleAppender: menampilkan log ke terminal / stdout.
+            Berguna saat development untuk melihat log secara langsung.
+        -->
+        <Console name="ConsoleAppender" target="SYSTEM_OUT">
+            <PatternLayout pattern="${LOG_PATTERN}"/>
+        </Console>
+
+        <!--
+            RollingFileAppender: menulis log ke file dan melakukan rotasi otomatis.
+            - fileName        : path file log aktif yang sedang ditulis
+            - filePattern     : pola penamaan file saat rotasi terjadi (harian atau saat ukuran melebihi batas)
+            - SizeBasedTriggeringPolicy  : rotasi terjadi jika ukuran file melebihi 10 MB
+            - TimeBasedTriggeringPolicy  : rotasi terjadi setiap hari (interval=1)
+            - DefaultRolloverStrategy    : menyimpan maksimal 30 file rotasi lama
+        -->
+        <RollingFile name="FileAppender"
+                     fileName="${LOG_DIR}/${LOG_FILE}.log"
+                     filePattern="${LOG_DIR}/${LOG_FILE}-%d{yyyy-MM-dd}-%i.log.gz">
+
+            <PatternLayout pattern="${LOG_PATTERN}"/>
+
+            <Policies>
+                <!-- Rotasi otomatis setiap hari -->
+                <TimeBasedTriggeringPolicy interval="1" modulate="true"/>
+                <!-- Rotasi jika ukuran file melebihi 10 MB -->
+                <SizeBasedTriggeringPolicy size="10MB"/>
+            </Policies>
+
+            <!-- Simpan maksimal 30 file log lama, sisanya dihapus otomatis -->
+            <DefaultRolloverStrategy max="30"/>
+        </RollingFile>
+
+    </Appenders>
+
+    <Loggers>
+
+        <!--
+            Logger khusus untuk package aplikasi kita (com.singgih).
+            Level DEBUG agar semua log dari kode kita sendiri tertangkap.
+            additivity="false" berarti log TIDAK diteruskan ke root logger
+            (mencegah log muncul dua kali).
+        -->
+        <Logger name="com.singgih" level="DEBUG" additivity="false">
+            <AppenderRef ref="ConsoleAppender"/>
+            <AppenderRef ref="FileAppender"/>
+        </Logger>
+
+        <!--
+            Logger khusus untuk Spring Framework.
+            Level INFO agar tidak terlalu banyak log internal Spring.
+        -->
+        <Logger name="org.springframework" level="INFO" additivity="false">
+            <AppenderRef ref="ConsoleAppender"/>
+            <AppenderRef ref="FileAppender"/>
+        </Logger>
+
+        <!--
+            Logger khusus untuk Apache ActiveMQ.
+            Level WARN agar hanya warning dan error ActiveMQ yang dicatat.
+        -->
+        <Logger name="org.apache.activemq" level="WARN" additivity="false">
+            <AppenderRef ref="ConsoleAppender"/>
+            <AppenderRef ref="FileAppender"/>
+        </Logger>
+
+        <!--
+            Root logger: menangani semua log yang tidak tertangkap logger di atas.
+            Level INFO sebagai default.
+        -->
+        <Root level="INFO">
+            <AppenderRef ref="ConsoleAppender"/>
+            <AppenderRef ref="FileAppender"/>
+        </Root>
+
+    </Loggers>
+
+</Configuration>
