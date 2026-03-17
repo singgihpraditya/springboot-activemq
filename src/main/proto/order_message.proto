@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+// Package proto — digunakan sebagai namespace di dalam ekosistem protobuf
+package com.singgih.activemq.proto;
+
+// Package Java yang digunakan untuk kelas hasil generate
+option java_package = "com.singgih.activemq.proto";
+
+// Nama class pembungkus (outer class) hasil generate.
+// Semua message dalam file ini akan menjadi inner class dari OrderProto.
+option java_outer_classname = "OrderProto";
+
+// Nonaktifkan multiple files — semua message dalam satu file Java
+option java_multiple_files = false;
+
+/**
+ * Definisi pesan order yang dikirim via ActiveMQ.
+ * Field number (= 1, = 2, dst.) harus unik dan TIDAK boleh diubah
+ * setelah dipakai di production (protobuf wire format bergantung pada nomor ini).
+ *
+ * Mapping ke DTO com.singgih.activemq.dto.OrderMessage:
+ *   order_id      → orderId
+ *   product_name  → productName
+ *   quantity      → quantity
+ *   total_price   → totalPrice
+ *   status        → status
+ *   created_at    → createdAt (format string ISO-8601)
+ */
+message OrderMessage {
+  string order_id     = 1; // ID unik order (UUID)
+  string product_name = 2; // Nama produk yang dipesan
+  int32  quantity     = 3; // Jumlah produk
+  double total_price  = 4; // Total harga dalam rupiah
+  string status       = 5; // Status order: PENDING, PROCESSED, dsb.
+  string created_at   = 6; // Waktu pembuatan order (ISO-8601, contoh: 2024-01-01T10:00:00)
+}

@@ -1,19 +1,27 @@
 package com.singgih.activemq.config;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.apache.activemq.ActiveMQConnectionFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jms.annotation.EnableJms;
 import org.springframework.jms.config.DefaultJmsListenerContainerFactory;
 import org.springframework.jms.core.JmsTemplate;
-import org.springframework.jms.support.converter.MappingJackson2MessageConverter;
-import org.springframework.jms.support.converter.MessageConverter;
-import org.springframework.jms.support.converter.MessageType;
 
+/**
+ * Konfigurasi utama ActiveMQ dan JMS untuk aplikasi Spring Boot.
+ *
+ * Format pesan yang digunakan: Protocol Buffers (protobuf)
+ * Serialisasi ditangani oleh ProtobufMessageConverter.
+ *
+ * Bean yang dikonfigurasi:
+ * - connectionFactory          : koneksi ke broker ActiveMQ
+ * - jmsListenerContainerFactory: factory listener untuk Queue (point-to-point)
+ * - topicListenerContainerFactory: factory listener untuk Topic (pub-sub)
+ * - jmsQueueTemplate           : template pengiriman pesan ke Queue
+ * - jmsTopicTemplate           : template pengiriman pesan ke Topic
+ */
 @Configuration
 @EnableJms
 public class ActiveMQConfig {
@@ -27,76 +35,77 @@ public class ActiveMQConfig {
     @Value("${spring.activemq.password}")
     private String password;
 
+    /**
+     * Inject ProtobufMessageConverter yang menangani serialisasi/deserialisasi
+     * pesan JMS menggunakan format protobuf (binary), menggantikan JSON.
+     */
+    @Autowired
+    private ProtobufMessageConverter protobufMessageConverter;
+
+    /**
+     * Factory koneksi ke broker ActiveMQ.
+     * Membaca konfigurasi URL, username, dan password dari application.properties.
+     * trustAllPackages tidak diperlukan lagi karena protobuf tidak menggunakan
+     * Java serialization — data dikirim sebagai byte[] murni.
+     */
     @Bean
     public ActiveMQConnectionFactory connectionFactory() {
         ActiveMQConnectionFactory factory = new ActiveMQConnectionFactory();
         factory.setBrokerURL(brokerUrl);
         factory.setUserName(username);
         factory.setPassword(password);
-        factory.setTrustAllPackages(true);
         return factory;
     }
 
     /**
-     * ObjectMapper khusus untuk JMS message converter.
-     * Mendaftarkan JavaTimeModule agar tipe java.time.* (LocalDateTime, dll.)
-     * dapat di-serialize/deserialize dengan benar saat pesan dikirim ke/dari ActiveMQ.
-     * WRITE_DATES_AS_TIMESTAMPS=false → tanggal ditulis sebagai string ISO-8601, bukan angka.
+     * Factory untuk listener Queue (mode point-to-point).
+     * Setiap pesan hanya diterima oleh satu consumer.
+     * Concurrency "1-5": minimal 1, maksimal 5 consumer thread berjalan bersamaan.
      */
-    @Bean
-    public ObjectMapper jmsObjectMapper() {
-        ObjectMapper mapper = new ObjectMapper();
-        mapper.registerModule(new JavaTimeModule());
-        mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-        return mapper;
-    }
-
-    @Bean
-    public MessageConverter jacksonJmsMessageConverter() {
-        MappingJackson2MessageConverter converter = new MappingJackson2MessageConverter();
-        converter.setTargetType(MessageType.TEXT);
-        converter.setTypeIdPropertyName("_type");
-        // Gunakan ObjectMapper yang sudah mendukung java.time.*
-        converter.setObjectMapper(jmsObjectMapper());
-        return converter;
-    }
-
-    // Factory untuk Queue listener
     @Bean
     public DefaultJmsListenerContainerFactory jmsListenerContainerFactory() {
         DefaultJmsListenerContainerFactory factory = new DefaultJmsListenerContainerFactory();
         factory.setConnectionFactory(connectionFactory());
-        factory.setMessageConverter(jacksonJmsMessageConverter());
+        factory.setMessageConverter(protobufMessageConverter);
         factory.setConcurrency("1-5");
-        factory.setPubSubDomain(false); // Queue
+        factory.setPubSubDomain(false); // false = Queue mode
         return factory;
     }
 
-    // Factory untuk Topic listener
+    /**
+     * Factory untuk listener Topic (mode publish-subscribe).
+     * Setiap pesan diterima oleh semua subscriber yang aktif.
+     */
     @Bean
     public DefaultJmsListenerContainerFactory topicListenerContainerFactory() {
         DefaultJmsListenerContainerFactory factory = new DefaultJmsListenerContainerFactory();
         factory.setConnectionFactory(connectionFactory());
-        factory.setMessageConverter(jacksonJmsMessageConverter());
-        factory.setPubSubDomain(true); // Topic
+        factory.setMessageConverter(protobufMessageConverter);
+        factory.setPubSubDomain(true); // true = Topic mode
         return factory;
     }
 
-    // JmsTemplate untuk Queue
+    /**
+     * JmsTemplate untuk mengirim pesan ke Queue (point-to-point).
+     * Digunakan oleh OrderProducer dan NotificationProducer.
+     */
     @Bean
     public JmsTemplate jmsQueueTemplate() {
         JmsTemplate template = new JmsTemplate(connectionFactory());
-        template.setMessageConverter(jacksonJmsMessageConverter());
-        template.setPubSubDomain(false);
+        template.setMessageConverter(protobufMessageConverter);
+        template.setPubSubDomain(false); // false = Queue mode
         return template;
     }
 
-    // JmsTemplate untuk Topic
+    /**
+     * JmsTemplate untuk mengirim pesan ke Topic (publish-subscribe).
+     * Digunakan oleh NotificationProducer untuk broadcast.
+     */
     @Bean
     public JmsTemplate jmsTopicTemplate() {
         JmsTemplate template = new JmsTemplate(connectionFactory());
-        template.setMessageConverter(jacksonJmsMessageConverter());
-        template.setPubSubDomain(true);
+        template.setMessageConverter(protobufMessageConverter);
+        template.setPubSubDomain(true); // true = Topic mode
         return template;
     }
 }

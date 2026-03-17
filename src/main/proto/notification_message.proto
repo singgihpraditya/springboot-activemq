@@ -1,0 +1,33 @@
+syntax = "proto3";
+
+// Package proto — digunakan sebagai namespace di dalam ekosistem protobuf
+package com.singgih.activemq.proto;
+
+// Package Java yang digunakan untuk kelas hasil generate
+option java_package = "com.singgih.activemq.proto";
+
+// Nama class pembungkus (outer class) hasil generate.
+// Semua message dalam file ini akan menjadi inner class dari NotificationProto.
+option java_outer_classname = "NotificationProto";
+
+// Nonaktifkan multiple files — semua message dalam satu file Java
+option java_multiple_files = false;
+
+/**
+ * Definisi pesan notifikasi yang dikirim via ActiveMQ.
+ * Digunakan untuk dua mode pengiriman:
+ *   - Queue  (point-to-point)    : endpoint POST /api/notifications/send
+ *   - Topic  (publish-subscribe) : endpoint POST /api/notifications/broadcast
+ *
+ * Mapping ke DTO com.singgih.activemq.dto.NotificationMessage:
+ *   recipient → recipient
+ *   subject   → subject
+ *   body      → body
+ *   type      → type (EMAIL | SMS | PUSH)
+ */
+message NotificationMessage {
+  string recipient = 1; // Alamat atau identitas penerima (email, nomor HP, device token)
+  string subject   = 2; // Judul atau subjek notifikasi
+  string body      = 3; // Isi pesan notifikasi
+  string type      = 4; // Saluran pengiriman: EMAIL, SMS, atau PUSH
+}
